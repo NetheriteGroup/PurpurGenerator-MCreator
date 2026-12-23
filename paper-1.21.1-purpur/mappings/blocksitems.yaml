@@ -1,0 +1,6 @@
+Blocks.POTTED_AZALEA_BUSH:
+  - Blocks.POTTED_AZALEA_BUSH
+  - "potted_azalea_bush"
+Blocks.POTTED_FLOWERING_AZALEA_BUSH:
+  - Blocks.POTTED_FLOWERING_AZALEA_BUSH
+  - "potted_flowering_azalea_bush"

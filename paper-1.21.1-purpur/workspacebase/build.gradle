@@ -1,0 +1,250 @@
+import groovy.json.JsonSlurper
+import java.net.HttpURLConnection
+import java.net.URI
+
+plugins {
+	id "java"
+	id "eclipse"
+}
+
+base.archivesName = "plugin"
+
+def toolsDir = layout.projectDirectory.dir("build/tools")
+def runDir = layout.projectDirectory.dir("run")
+def pluginsDir = runDir.dir("plugins")
+def purpurJar = runDir.file("purpur.jar")
+
+repositories {
+	mavenCentral()
+	maven {
+		name = "purpurmc-repo"
+		url = "https://repo.purpurmc.org/snapshots"
+	}
+	maven {
+		name = "papermc-repo"
+		url = "https://repo.papermc.io/repository/maven-public/"
+	}
+}
+
+dependencies {
+	compileOnly("org.purpurmc.purpur:purpur-api:${generator.getGeneratorMinecraftVersion()}-R0.1-SNAPSHOT")
+}
+
+def javaVersion = JavaVersion.VERSION_21
+
+java {
+	withSourcesJar()
+	sourceCompatibility = javaVersion
+	targetCompatibility = javaVersion
+	toolchain.languageVersion = JavaLanguageVersion.of(21)
+}
+
+def java21Launcher = javaToolchains.launcherFor {
+	languageVersion = JavaLanguageVersion.of(21)
+}
+
+tasks.withType(JavaCompile).configureEach {
+	options.encoding = "UTF-8"
+	options.release = 21
+}
+
+processResources {
+	filteringCharset = "UTF-8"
+}
+
+tasks.register('prepareDirs') {
+	group = 'purpur'
+	doLast {
+		toolsDir.asFile.mkdirs()
+		pluginsDir.asFile.mkdirs()
+	}
+}
+
+tasks.register('downloadPurpur') {
+	group = 'purpur'
+	dependsOn 'prepareDirs'
+
+	doLast {
+		def targetFile = purpurJar.asFile
+		if (!targetFile.exists() || targetFile.length() == 0) {
+			def mcVersion = "${generator.getGeneratorMinecraftVersion()}"
+			def buildNum = "${generator.getGeneratorBuildFileVersion()}"
+			def userAgent = "MCreator-Purpur-Generator/1.0"
+			def downloadUrl = null
+
+			if (buildNum && buildNum != "null") {
+				downloadUrl = "https://api.purpurmc.org/v2/purpur/" + mcVersion + "/" + buildNum + "/download"
+			}
+
+			def downloadToFile = { String urlStr, File dest ->
+				def tmpFile = new File(dest.parentFile, dest.name + ".tmp")
+				def conn = (HttpURLConnection) URI.create(urlStr).toURL().openConnection()
+				conn.setInstanceFollowRedirects(true)
+				conn.setRequestProperty("User-Agent", userAgent)
+				conn.setConnectTimeout(15000)
+				conn.setReadTimeout(60000)
+				conn.getInputStream().withCloseable { input ->
+					tmpFile.withOutputStream { out -> out << input }
+				}
+				if (dest.exists()) {
+					dest.delete()
+				}
+				if (!tmpFile.renameTo(dest)) {
+					dest.bytes = tmpFile.bytes
+					tmpFile.delete()
+				}
+			}
+
+			def resolveFromPurpurApi = {
+				def apiUrl = "https://api.purpurmc.org/v2/purpur/" + mcVersion
+				def conn = (HttpURLConnection) URI.create(apiUrl).toURL().openConnection()
+				conn.setInstanceFollowRedirects(true)
+				conn.setRequestProperty("User-Agent", userAgent)
+				conn.setConnectTimeout(15000)
+				conn.setReadTimeout(30000)
+				def json = conn.getInputStream().withCloseable { input ->
+					new JsonSlurper().parse(input, "UTF-8")
+				}
+				def latestBuild = json?.builds?.latest
+				if (!latestBuild) {
+					throw new GradleException("PurpurMC v2 API did not return a latest build for Minecraft " + mcVersion)
+				}
+				return "https://api.purpurmc.org/v2/purpur/" + mcVersion + "/" + latestBuild + "/download"
+			}
+
+			try {
+				if (downloadUrl != null) {
+					println "Downloading Purpur " + mcVersion + " (build " + buildNum + ")..."
+					downloadToFile(downloadUrl, targetFile)
+				} else {
+					def latestUrl = resolveFromPurpurApi()
+					println "Downloading latest Purpur " + mcVersion + " from: " + latestUrl
+					downloadToFile(latestUrl, targetFile)
+				}
+			} catch (Exception firstError) {
+				println "Direct download failed (" + firstError.getMessage() + "). Querying PurpurMC v2 API for latest " + mcVersion + " build..."
+				try {
+					def latestUrl = resolveFromPurpurApi()
+					println "Downloading latest Purpur " + mcVersion + " from: " + latestUrl
+					downloadToFile(latestUrl, targetFile)
+				} catch (Exception fallbackError) {
+					throw new GradleException("Failed to download Purpur " + mcVersion + " server jar: " + fallbackError.getMessage(), fallbackError)
+				}
+			}
+		}
+	}
+}
+
+tasks.register('buildPurpur') {
+	group = 'purpur'
+	dependsOn tasks.downloadPurpur
+	doLast {
+		println "Purpur server jar is verified and ready."
+	}
+}
+
+tasks.register('copyPlugin', Copy) {
+	group = 'purpur'
+	dependsOn tasks.named('jar')
+
+	from layout.buildDirectory.file("libs/plugin.jar")
+	into layout.projectDirectory.dir("run/plugins")
+}
+
+tasks.register('runPurpurServer') {
+	group = 'purpur'
+	dependsOn tasks.build
+	dependsOn tasks.copyPlugin
+	dependsOn tasks.downloadPurpur
+
+	doLast {
+		def serverDir = runDir.asFile
+		serverDir.mkdirs()
+		pluginsDir.asFile.mkdirs()
+
+		def eulaFile = new File(serverDir, "eula.txt")
+		if (!eulaFile.exists() || !eulaFile.text.toLowerCase(Locale.ROOT).contains("eula=true")) {
+			eulaFile.text = "eula=true\n"
+		}
+
+		def osName = System.getProperty("os.name").toLowerCase(Locale.ROOT)
+		def isWindows = osName.contains("win")
+		def isMac = osName.contains("mac")
+		def mcVersion = "${generator.getGeneratorMinecraftVersion()}"
+		def purpurJarFile = purpurJar.asFile
+
+		File javaHomeDir
+		try {
+			javaHomeDir = java21Launcher.get().metadata.installationPath.asFile
+		} catch (Exception ignored) {
+			javaHomeDir = new File(System.getProperty("java.home"))
+		}
+
+		def binDir = new File(javaHomeDir, "bin")
+		def javaConsoleFile = new File(binDir, isWindows ? "java.exe" : "java")
+		def javaConsoleCmd = javaConsoleFile.exists() ? javaConsoleFile.absolutePath : "java"
+
+		def javaGuiFile = new File(binDir, isWindows ? "javaw.exe" : "java")
+		if (!javaGuiFile.exists()) {
+			javaGuiFile = javaConsoleFile
+		}
+		def javaGuiCmd = javaGuiFile.exists() ? javaGuiFile.absolutePath : (isWindows ? "javaw" : "java")
+
+		// Pre-patch Paperclip on first launch so the native Purpur GUI window opens immediately
+		def versionsDir = new File(serverDir, "versions")
+		if (!versionsDir.exists()) {
+			println "Preparing Purpur " + mcVersion + " server files for first launch..."
+			def patchPb = new ProcessBuilder([javaConsoleCmd, "-Dpaperclip.patchonly=true", "-jar", purpurJarFile.absolutePath])
+			patchPb.directory(serverDir)
+			patchPb.redirectErrorStream(true)
+			def patchProc = patchPb.start()
+			patchProc.inputStream.eachLine { line -> println line }
+			def patchExit = patchProc.waitFor()
+			if (patchExit != 0) {
+				throw new GradleException("Paperclip failed to prepare Purpur " + mcVersion + " server files (exit code " + patchExit + ").")
+			}
+		}
+
+		def cmd = [
+			javaGuiCmd,
+			"-Xmx2G",
+			"-Djava.awt.headless=false"
+		]
+		if (isMac) {
+			cmd.add("-Xdock:name=Purpur " + mcVersion + " Server")
+		}
+		cmd.addAll([
+			"-jar",
+			purpurJarFile.absolutePath,
+			"--noconsole"
+		])
+
+		def pb = new ProcessBuilder(cmd)
+		pb.directory(serverDir)
+
+		def env = pb.environment()
+		["_JAVA_OPTIONS", "JAVA_TOOL_OPTIONS"].each { key ->
+			def val = env.get(key)
+			if (val != null && val.contains("java.awt.headless=true")) {
+				env.put(key, val.replace("-Djava.awt.headless=true", "-Djava.awt.headless=false"))
+			}
+		}
+
+		// Detach completely from Gradle/MCreator console so Purpur runs strictly in its own native GUI window
+		pb.redirectInput(ProcessBuilder.Redirect.from(new File(isWindows ? "NUL" : "/dev/null")))
+		pb.redirectOutput(ProcessBuilder.Redirect.DISCARD)
+		pb.redirectError(ProcessBuilder.Redirect.DISCARD)
+
+		def serverProcess = pb.start()
+		Thread.sleep(1500)
+		if (!serverProcess.isAlive() && serverProcess.exitValue() != 0) {
+			throw new GradleException("Purpur " + mcVersion + " server exited unexpectedly on startup (exit code " + serverProcess.exitValue() + "). Check run/logs/latest.log for details.")
+		}
+
+		println "Purpur " + mcVersion + " server started in native Purpur GUI window."
+	}
+}
+
+if (file('mcreator.gradle').exists()) {
+	apply from: 'mcreator.gradle'
+}

@@ -1,0 +1,2 @@
+if (${input$entity} instanceof LivingEntity _entity)
+	_entity.addPotionEffect(new PotionEffect(${generator.map(field$potion, "effects")}, ${opt.toInt(input$duration)}, Math.max(0, ${opt.toInt(input$level)}), ${input$ambient}, ${input$particles}));

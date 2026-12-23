@@ -1,0 +1,85 @@
+{
+  "args0": [
+    {
+      "type": "input_value",
+      "name": "x",
+      "check": "Number"
+    },
+    {
+      "type": "input_value",
+      "name": "y",
+      "check": "Number"
+    },
+    {
+      "type": "input_value",
+      "name": "z",
+      "check": "Number"
+    },
+    {
+      "type": "input_value",
+      "name": "duration",
+      "check": "Number"
+    },
+    {
+      "type": "input_value",
+      "name": "label",
+      "check": "String"
+    },
+    {
+      "type": "input_value",
+      "name": "red",
+      "check": "Number"
+    },
+    {
+      "type": "input_value",
+      "name": "green",
+      "check": "Number"
+    },
+    {
+      "type": "input_value",
+      "name": "blue",
+      "check": "Number"
+    },
+    {
+      "type": "input_value",
+      "name": "alpha",
+      "check": "Number"
+    }
+  ],
+  "inputsInline": true,
+  "previousStatement": null,
+  "nextStatement": null,
+  "colour": 282,
+  "mcreator": {
+    "group": "server",
+    "toolbox_id": "purpuractions",
+    "toolbox_init": [
+      "<value name=\"x\"><block type=\"coord_x\"></block></value>",
+      "<value name=\"y\"><block type=\"coord_y\"></block></value>",
+      "<value name=\"z\"><block type=\"coord_z\"></block></value>",
+      "<value name=\"duration\"><block type=\"math_number\"><field name=\"NUM\">5000</field></block></value>",
+      "<value name=\"label\"><block type=\"text\"><field name=\"TEXT\"></field></block></value>",
+      "<value name=\"red\"><block type=\"math_number\"><field name=\"NUM\">180</field></block></value>",
+      "<value name=\"green\"><block type=\"math_number\"><field name=\"NUM\">60</field></block></value>",
+      "<value name=\"blue\"><block type=\"math_number\"><field name=\"NUM\">255</field></block></value>",
+      "<value name=\"alpha\"><block type=\"math_number\"><field name=\"NUM\">128</field></block></value>"
+    ],
+    "inputs": [
+      "x",
+      "y",
+      "z",
+      "duration",
+      "label",
+      "red",
+      "green",
+      "blue",
+      "alpha"
+    ],
+    "dependencies": [
+      {
+        "name": "world",
+        "type": "world"
+      }
+    ]
+  }
+}

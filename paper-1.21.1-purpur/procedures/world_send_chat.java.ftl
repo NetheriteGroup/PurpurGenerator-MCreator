@@ -1,0 +1,1 @@
+Bukkit.broadcast(Component.text(${input$text}));
