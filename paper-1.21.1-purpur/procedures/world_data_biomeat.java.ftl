@@ -1,0 +1,1 @@
+(java.util.Objects.equals(world.getBiome(Location.locToBlock(${input$x}), Location.locToBlock(${input$y}), Location.locToBlock(${input$z})).getKey(), NamespacedKey.fromString("${generator.map(field$biome, "biomes")}")))

@@ -1,0 +1,11 @@
+{
+  "id": "generator-purpur-1.21.1",
+  "supportedversions": [2026003],
+  "info": {
+    "name": "Minecraft Purpur 1.21.1 Generator",
+    "version": "1.0",
+    "description": "Purpur Generator for 1.21.1",
+    "author": "Netherite Group",
+    "credits": "Based on Goldorion's paper generator"
+  }
+}

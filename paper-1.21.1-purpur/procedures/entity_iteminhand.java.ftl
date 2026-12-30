@@ -1,0 +1,1 @@
+/*@ItemStack*/(${input$entity} instanceof LivingEntity _livEnt${cbi} && _livEnt${cbi}.getEquipment() != null ? _livEnt${cbi}.getEquipment().getItemInMainHand() : ItemStack.empty())

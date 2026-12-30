@@ -1,0 +1,10 @@
+# Purpur 1.21.1 Generator for MCreator 2026.3
+
+Server-side Minecraft Purpur 1.21.1 plugin generator for MCreator 2026.3.
+
+## Packaging \& Installation
+
+1. Zip the plugin files (`plugin.json`, `paper-1.21.1-purpur/`, `lang/`, `META-INF/`) so `plugin.json` is at the root of the `.zip`.
+2. Place the `.zip` into `%userprofile%\\.mcreator\\plugins\\` (and remove any older `generator-purpur-1.21.1` zips).
+3. Restart MCreator 2026.3 and create a new **Purpur 1.21.1** plugin workspace.
+

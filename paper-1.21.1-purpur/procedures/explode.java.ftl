@@ -1,0 +1,2 @@
+<#assign breakBlocks = ((field$mode!"TNT") != "NONE")?c>
+world.createExplosion((double) (${input$x}), (double) (${input$y}), (double) (${input$z}), Math.max(0f, ${opt.toFloat(input$power)}), false, ${breakBlocks});
